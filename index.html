@@ -1,0 +1,2159 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VistoriaPro - Laudo Cautelar Veicular</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e3a5f',
+                            900: '#0f2342',
+                            950: '#091529',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        canvas.signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        /* Estilos de impressão para gerar PDF limpo */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+            }
+            #reportModal {
+                position: static !important;
+                background: white !important;
+                display: block !important;
+                padding: 0 !important;
+            }
+            #reportModalContent {
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Notificação Toast -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg bg-navy-900 text-white text-sm font-medium">
+        <i data-lucide="info" id="toastIcon" class="w-4 h-4 text-sky-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <!-- Modal de Confirmação Personalizado (sem usar confirm/alert) -->
+    <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="p-2.5 rounded-xl bg-red-100 text-red-600">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Nova Vistoria</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-6">Tem certeza que deseja limpar todos os dados da vistoria atual e iniciar uma nova? O rascunho salvo será substituído.</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+                <button type="button" onclick="resetFormConfirmed()" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition">Sim, limpar tudo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabeçalho e Painel de Status -->
+    <header class="no-print bg-navy-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Logo / Título -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-sky-500/20 border border-sky-400/30 p-2.5 rounded-xl">
+                        <i data-lucide="shield-check" class="w-7 h-7 text-sky-400"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">VistoriaPro <span class="text-sky-400 font-medium text-base sm:text-lg">| Laudo Cautelar</span></h1>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-0.5">
+                            <span class="flex items-center gap-1"><i data-lucide="hash" class="w-3.5 h-3.5"></i> <strong id="headerInspectionNumber" class="text-white">VC-0000</strong></span>
+                            <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> <span id="headerDateTime">--/--/---- --:--</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Geral Calculado -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <div id="overallStatusBadge" class="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-slate-800 border-slate-600 text-slate-200 transition-colors">
+                        <span id="overallStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                        <span id="overallStatusText">Em Andamento</span>
+                    </div>
+                    <button type="button" onclick="saveDraft(true)" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-600/60 text-xs sm:text-sm font-medium transition">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Salvar</span>
+                    </button>
+                    <button type="button" onclick="openReportModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>Gerar Laudo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Resumo / Progresso -->
+            <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> OK: <strong id="countOk">0</strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Apontamento: <strong id="countAlert">0</strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-400"></span> Reprovado: <strong id="countFail">0</strong></span>
+                    <span class="text-slate-400">Pendentes: <strong id="countPending" class="text-white">21</strong></span>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-56">
+                    <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="progressBar" class="h-full bg-sky-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <span id="progressText" class="font-semibold text-sky-300 w-9 text-right">0%</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal (Formulário da Vistoria) -->
+    <main id="mainAppContent" class="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. Dados do Cliente e do Veículo -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="car" class="w-5 h-5 text-navy-800"></i>
+                <h2 class="text-base font-bold text-slate-900">1. Dados do Cliente e do Veículo</h2>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label for="clientName" class="block text-xs font-semibold text-slate-600 mb-1">Nome do Cliente *</label>
+                    <input type="text" id="clientName" placeholder="Ex: João da Silva" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="clientDoc" class="block text-xs font-semibold text-slate-600 mb-1">CPF / CNPJ</label>
+                    <input type="text" id="clientDoc" placeholder="000.000.000-00" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="clientPhone" class="block text-xs font-semibold text-slate-600 mb-1">Telefone / WhatsApp</label>
+                    <input type="tel" id="clientPhone" placeholder="(16) 99999-9999" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="vehiclePlate" class="block text-xs font-semibold text-slate-600 mb-1">Placa *</label>
+                    <input type="text" id="vehiclePlate" placeholder="ABC1D23" class="form-field uppercase w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold tracking-wider focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="vehicleRenavam" class="block text-xs font-semibold text-slate-600 mb-1">RENAVAM</label>
+                    <input type="text" id="vehicleRenavam" placeholder="00000000000" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="vehicleChassi" class="block text-xs font-semibold text-slate-600 mb-1">Chassi (VIN)</label>
+                    <input type="text" id="vehicleChassi" placeholder="9BWZZZ377VT004251" class="form-field uppercase w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="vehicleModel" class="block text-xs font-semibold text-slate-600 mb-1">Marca / Modelo *</label>
+                    <input type="text" id="vehicleModel" placeholder="Ex: Toyota Corolla XEi 2.0" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="vehicleYear" class="block text-xs font-semibold text-slate-600 mb-1">Ano / Modelo</label>
+                        <input type="text" id="vehicleYear" placeholder="2022/2023" class="form-field w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="vehicleColor" class="block text-xs font-semibold text-slate-600 mb-1">Cor</label>
+                        <input type="text" id="vehicleColor" placeholder="Prata" class="form-field w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="vehicleKm" class="block text-xs font-semibold text-slate-600 mb-1">Quilometragem (km)</label>
+                    <input type="number" id="vehicleKm" placeholder="45200" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Checklist de Vistoria Cautelar -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 text-navy-800"></i>
+                    <h2 class="text-base font-bold text-slate-900">2. Checklist de Vistoria Cautelar</h2>
+                </div>
+                <p class="text-xs text-slate-500">Selecione <strong class="text-emerald-600">OK</strong>, <strong class="text-amber-600">Apontamento</strong> ou <strong class="text-red-600">Reprovado</strong> para cada item.</p>
+            </div>
+            <!-- Container renderizado dinamicamente via JS -->
+            <div id="checklistContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- 3. Registro Fotográfico -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="camera" class="w-5 h-5 text-navy-800"></i>
+                    <h2 class="text-base font-bold text-slate-900">3. Registro Fotográfico</h2>
+                </div>
+                <span id="photoCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">0 fotos</span>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-dashed border-slate-300">
+                    <div class="md:col-span-4">
+                        <label for="photoCategory" class="block text-xs font-semibold text-slate-600 mb-1">Ângulo / Categoria</label>
+                        <select id="photoCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                            <option value="Frente">Frente</option>
+                            <option value="Traseira">Traseira</option>
+                            <option value="Lateral Direita">Lateral Direita</option>
+                            <option value="Lateral Esquerda">Lateral Esquerda</option>
+                            <option value="Motor">Motor</option>
+                            <option value="Chassi">Chassi</option>
+                            <option value="Hodômetro">Hodômetro</option>
+                            <option value="Avaria">Avaria / Apontamento</option>
+                            <option value="Documento / Etiqueta">Documento / Etiqueta</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-5">
+                        <label for="photoCaption" class="block text-xs font-semibold text-slate-600 mb-1">Legenda (opcional)</label>
+                        <input type="text" id="photoCaption" placeholder="Ex: Risco leve no para-choque dianteiro" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="w-full cursor-pointer flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-sm font-semibold transition shadow-sm">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            <span>Adicionar Foto</span>
+                            <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Grid de Miniaturas -->
+                <div id="photosGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <div id="emptyPhotosState" class="col-span-full py-8 text-center text-slate-400 text-sm">
+                        Nenhuma foto adicionada ainda. Use o botão acima para registrar imagens da vistoria.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Parecer Técnico e Assinaturas -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="pen-tool" class="w-5 h-5 text-navy-800"></i>
+                <h2 class="text-base font-bold text-slate-900">4. Parecer Técnico e Assinaturas</h2>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="inspectorName" class="block text-xs font-semibold text-slate-600 mb-1">Nome do Vistoriador *</label>
+                        <input type="text" id="inspectorName" placeholder="Ex: Carlos Eduardo Mendes" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="inspectorRegistry" class="block text-xs font-semibold text-slate-600 mb-1">Registro / Credencial (opcional)</label>
+                        <input type="text" id="inspectorRegistry" placeholder="Ex: ECV-SP-12345" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="finalNotes" class="block text-xs font-semibold text-slate-600 mb-1">Observações Finais / Parecer Técnico</label>
+                    <textarea id="finalNotes" rows="3" placeholder="Descreva o resumo geral da condição estrutural, documental e mecânica do veículo..." class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition"></textarea>
+                </div>
+
+                <!-- Áreas de Assinatura Digital -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-700">Assinatura do Vistoriador</span>
+                            <button type="button" onclick="clearSignature('inspector')" class="text-xs font-medium text-red-600 hover:text-red-700">Limpar</button>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg overflow-hidden h-36 relative">
+                            <canvas id="sigInspector" class="signature-pad w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-700">Assinatura do Cliente</span>
+                            <button type="button" onclick="clearSignature('client')" class="text-xs font-medium text-red-600 hover:text-red-700">Limpar</button>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg overflow-hidden h-36 relative">
+                            <canvas id="sigClient" class="signature-pad w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barra de Ações Inferior -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-6">
+            <button type="button" onclick="openConfirmModal()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-sm font-semibold transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Limpar / Nova Vistoria</span>
+            </button>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button type="button" onclick="saveDraft(true)" class="flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Salvar Rascunho</span>
+                </button>
+                <button type="button" onclick="openReportModal()" class="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-bold shadow-md transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Visualizar Laudo / Imprimir PDF</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal / Visualização do Laudo Técnico (Usado também na impressão) -->
+    <div id="reportModal" class="fixed inset-0 z-40 hidden bg-slate-900/75 backdrop-blur-sm p-2 sm:p-6 overflow-y-auto">
+        <div id="reportModalContent" class="bg-white max-w-4xl mx-auto rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-4">
+            <!-- Barra superior do Modal (oculta na impressão) -->
+            <div class="no-print bg-navy-900 text-white px-5 py-3.5 flex items-center justify-between sticky top-0 z-10">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-check-2" class="w-5 h-5 text-sky-400"></i>
+                    <span class="font-bold text-sm sm:text-base">Pré-visualização do Laudo Técnico</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="window.print()" class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Imprimir / Salvar PDF</span>
+                    </button>
+                    <button type="button" onclick="closeReportModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition" title="Fechar">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conteúdo Formatado do Laudo -->
+            <div id="printableReportBody" class="p-6 sm:p-8 space-y-6 text-slate-800">
+                <!-- Preenchido dinamicamente por JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===========================
+        // Estrutura do Checklist
+        // ===========================
+        const CHECKLIST_CATEGORIES = [
+            {
+                id: 'doc',
+                title: 'Documentação & Identificação',
+                icon: 'file-badge',
+                items: [
+                    { id: 'doc_crlv', label: 'CRLV / Documento' },
+                    { id: 'doc_chassi', label: 'Numeração do Chassi' },
+                    { id: 'doc_motor', label: 'Numeração do Motor' },
+                    { id: 'doc_eta', label: 'Etiquetas de Identificação (ETA/VIS)' },
+                    { id: 'doc_placas', label: 'Placas (Dianteira / Traseira)' }
+                ]
+            },
+            {
+                id: 'estrutura',
+                title: 'Estrutura & Carroceria',
+                icon: 'layers',
+                items: [
+                    { id: 'est_longarinas', label: 'Longarinas' },
+                    { id: 'est_colunas', label: 'Colunas (A / B / C)' },
+                    { id: 'est_paineis', label: 'Painel Dianteiro / Traseiro' },
+                    { id: 'est_assoalho', label: 'Assoalho / Porta-malas' },
+                    { id: 'est_teto', label: 'Teto' },
+                    { id: 'est_pintura', label: 'Pintura / Espessura (Repintura / Massa)' }
+                ]
+            },
+            {
+                id: 'mecanica',
+                title: 'Mecânica & Segurança',
+                icon: 'wrench',
+                items: [
+                    { id: 'mec_vazamentos', label: 'Vazamentos (Motor / Câmbio)' },
+                    { id: 'mec_pneus', label: 'Pneus (Estado / TWI)' },
+                    { id: 'mec_freios', label: 'Freios' },
+                    { id: 'mec_suspensao', label: 'Suspensão' },
+                    { id: 'mec_iluminacao', label: 'Iluminação / Sinalização' },
+                    { id: 'mec_vidros', label: 'Vidros (Gravação / Trincas)' }
+                ]
+            },
+            {
+                id: 'interior',
+                title: 'Interior & Acessórios',
+                icon: 'armchair',
+                items: [
+                    { id: 'int_airbags', label: 'Airbags / Luzes do Painel' },
+                    { id: 'int_cintos', label: 'Cintos de Segurança' },
+                    { id: 'int_ar', label: 'Ar-condicionado' },
+                    { id: 'int_obrigatorios', label: 'Itens Obrigatórios (Macaco / Triângulo / Estepe)' }
+                ]
+            }
+        ];
+
+        const STORAGE_KEY = 'vistoriaPro_draft_v1';
+
+        // Estado global da aplicação
+        let state = {
+            inspectionNumber: '',
+            createdAt: '',
+            checklist: {}, // { itemId: { status: 'ok'|'alert'|'fail'|null, note: '' } }
+            photos: []     // [{ id, category, caption, dataUrl }]
+        };
+
+        // ===========================
+        // Inicialização
+        // ===========================
+        window.onload = function () {
+            lucide.createIcons();
+            initChecklistState();
+            renderChecklist();
+            initSignaturePads();
+
+            const loaded = loadDraft();
+            if (!loaded) {
+                generateInspectionMeta();
+            }
+
+            updateHeaderMeta();
+            updateOverallStatus();
+            attachFieldListeners();
+        };
+
+        function generateInspectionMeta() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            state.inspectionNumber = `VC-${yyyy}${mm}${dd}-${rand}`;
+            state.createdAt = now.toLocaleString('pt-BR', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function updateHeaderMeta() {
+            document.getElementById('headerInspectionNumber').textContent = state.inspectionNumber;
+            document.getElementById('headerDateTime').textContent = state.createdAt;
+        }
+
+        function initChecklistState() {
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    if (!state.checklist[item.id]) {
+                        state.checklist[item.id] = { status: null, note: '' };
+                    }
+                });
+            });
+        }
+
+        function attachFieldListeners() {
+            document.querySelectorAll('.form-field').forEach(el => {
+                el.addEventListener('input', () => saveDraft(false));
+            });
+        }
+
+        // ===========================
+        // Renderização do Checklist
+        // ===========================
+        function renderChecklist() {
+            const container = document.getElementById('checklistContainer');
+            container.innerHTML = CHECKLIST_CATEGORIES.map(cat => `
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="${cat.icon}" class="w-4 h-4 text-navy-800"></i>
+                            <h3 class="text-sm font-bold text-slate-900">${cat.title}</h3>
+                        </div>
+                        <button type="button" onclick="markCategoryOk('${cat.id}')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                            Marcar todos OK
+                        </button>
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                        ${cat.items.map(item => `
+                            <div class="p-4 flex flex-col lg:flex-row lg:items-center gap-3 hover:bg-slate-50/60 transition">
+                                <div class="lg:w-1/3 font-medium text-sm text-slate-800">${item.label}</div>
+                                <div class="flex flex-wrap items-center gap-2 lg:w-1/3">
+                                    <button type="button" id="btn_${item.id}_ok" onclick="setItemStatus('${item.id}', 'ok')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition">
+                                        OK
+                                    </button>
+                                    <button type="button" id="btn_${item.id}_alert" onclick="setItemStatus('${item.id}', 'alert')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 transition">
+                                        Apontamento
+                                    </button>
+                                    <button type="button" id="btn_${item.id}_fail" onclick="setItemStatus('${item.id}', 'fail')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300 transition">
+                                        Reprovado
+                                    </button>
+                                </div>
+                                <div class="lg:w-1/3">
+                                    <input type="text" id="note_${item.id}" oninput="setItemNote('${item.id}', this.value)" placeholder="Observação do item..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none bg-white">
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+            syncChecklistUI();
+        }
+
+        function setItemStatus(itemId, status) {
+            state.checklist[itemId].status = (state.checklist[itemId].status === status) ? null : status;
+            syncItemButtons(itemId);
+            updateOverallStatus();
+            saveDraft(false);
+        }
+
+        function setItemNote(itemId, note) {
+            state.checklist[itemId].note = note;
+            saveDraft(false);
+        }
+
+        function markCategoryOk(catId) {
+            const cat = CHECKLIST_CATEGORIES.find(c => c.id === catId);
+            if (!cat) return;
+            cat.items.forEach(item => {
+                state.checklist[item.id].status = 'ok';
+                syncItemButtons(item.id);
+            });
+            updateOverallStatus();
+            saveDraft(false);
+            showToast(`Todos os itens de "${cat.title}" marcados como OK.`, 'success');
+        }
+
+        function syncChecklistUI() {
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    syncItemButtons(item.id);
+                    const noteEl = document.getElementById(`note_${item.id}`);
+                    if (noteEl) noteEl.value = state.checklist[item.id]?.note || '';
+                });
+            });
+        }
+
+        function syncItemButtons(itemId) {
+            const status = state.checklist[itemId]?.status;
+            const btnOk = document.getElementById(`btn_${itemId}_ok`);
+            const btnAlert = document.getElementById(`btn_${itemId}_alert`);
+            const btnFail = document.getElementById(`btn_${itemId}_fail`);
+            if (!btnOk || !btnAlert || !btnFail) return;
+
+            const base = 'status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border transition ';
+            btnOk.className = base + (status === 'ok'
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300');
+            btnAlert.className = base + (status === 'alert'
+                ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300');
+            btnFail.className = base + (status === 'fail'
+                ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300');
+        }
+
+        // ===========================
+        // Cálculo de Status Geral
+        // ===========================
+        function getChecklistStats() {
+            let ok = 0, alert = 0, fail = 0, total = 0;
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    total++;
+                    const st = state.checklist[item.id]?.status;
+                    if (st === 'ok') ok++;
+                    else if (st === 'alert') alert++;
+                    else if (st === 'fail') fail++;
+                });
+            });
+            const evaluated = ok + alert + fail;
+            const pending = total - evaluated;
+            const percent = Math.round((evaluated / total) * 100);
+
+            let overall = { label: 'Em Andamento', key: 'pending' };
+            if (fail > 0) {
+                overall = { label: 'Reprovado', key: 'fail' };
+            } else if (alert > 0) {
+                overall = { label: 'Aprovado com Apontamentos', key: 'alert' };
+            } else if (ok > 0 && pending === 0) {
+                overall = { label: 'Aprovado', key: 'ok' };
+            } else if (ok > 0) {
+                overall = { label: 'Aprovado (Parcial)', key: 'ok_partial' };
+            }
+
+            return { ok, alert, fail, total, evaluated, pending, percent, overall };
+        }
+
+        function updateOverallStatus() {
+            const stats = getChecklistStats();
+            document.getElementById('countOk').textContent = stats.ok;
+            document.getElementById('countAlert').textContent = stats.alert;
+            document.getElementById('countFail').textContent = stats.fail;
+            document.getElementById('countPending').textContent = stats.pending;
+            document.getElementById('progressBar').style.width = `${stats.percent}%`;
+            document.getElementById('progressText').textContent = `${stats.percent}%`;
+
+            const badge = document.getElementById('overallStatusBadge');
+            const dot = document.getElementById('overallStatusDot');
+            const text = document.getElementById('overallStatusText');
+            text.textContent = stats.overall.label;
+
+            if (stats.overall.key === 'fail') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-red-500/20 border-red-400 text-red-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400';
+            } else if (stats.overall.key === 'alert') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-amber-500/20 border-amber-400 text-amber-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            } else if (stats.overall.key === 'ok' || stats.overall.key === 'ok_partial') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-emerald-500/20 border-emerald-400 text-emerald-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            } else {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-slate-800 border-slate-600 text-slate-200 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            }
+        }
+
+        // ===========================
+        // Registro Fotográfico
+        // ===========================
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const category = document.getElementById('photoCategory').value;
+            const caption = document.getElementById('photoCaption').value.trim();
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                state.photos.push({
+                    id: 'photo_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    category,
+                    caption: caption || category,
+                    dataUrl: e.target.result
+                });
+                document.getElementById('photoCaption').value = '';
+                event.target.value = '';
+                renderPhotos();
+                saveDraft(false);
+                showToast('Foto adicionada com sucesso.', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto(photoId) {
+            state.photos = state.photos.filter(p => p.id !== photoId);
+            renderPhotos();
+            saveDraft(false);
+        }
+
+        function renderPhotos() {
+            const grid = document.getElementById('photosGrid');
+            const badge = document.getElementById('photoCountBadge');
+            badge.textContent = `${state.photos.length} ${state.photos.length === 1 ? 'foto' : 'fotos'}`;
+
+            if (state.photos.length === 0) {
+                grid.innerHTML = `<div id="emptyPhotosState" class="col-span-full py-8 text-center text-slate-400 text-sm">
+                    Nenhuma foto adicionada ainda. Use o botão acima para registrar imagens da vistoria.
+                </div>`;
+                return;
+            }
+
+            grid.innerHTML = state.photos.map(photo => `
+                <div class="group relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm flex flex-col">
+                    <div class="aspect-video bg-slate-100 overflow-hidden relative">
+                        <img src="${photo.dataUrl}" alt="${photo.caption}" class="w-full h-full object-cover">
+                        <button type="button" onclick="removePhoto('${photo.id}')" class="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600/90 text-white hover:bg-red-700 shadow transition" title="Remover foto">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="p-2.5">
+                        <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded mb-1">${photo.category}</span>
+                        <p class="text-xs text-slate-700 font-medium truncate" title="${photo.caption}">${photo.caption}</p>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // ===========================
+        // Assinaturas Digitais (Canvas)
+        // ===========================
+        const sigPads = {};
+
+        function initSignaturePads() {
+            setupCanvas('inspector', 'sigInspector');
+            setupCanvas('client', 'sigClient');
+            window.addEventListener('resize', resizeAllCanvases);
+        }
+
+        function setupCanvas(key, canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            let drawing = false;
+
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const saved = canvas.toDataURL();
+                canvas.width = rect.width || 300;
+                canvas.height = rect.height || 144;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#0f2342';
+                const img = new Image();
+                img.onload = () => ctx.drawImage(img, 0, 0);
+                if (saved && saved !== 'data:,') img.src = saved;
+            }
+            resize();
+
+            function getPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            }
+
+            function start(e) {
+                e.preventDefault();
+                drawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            function move(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function end() {
+                if (!drawing) return;
+                drawing = false;
+                ctx.closePath();
+                saveDraft(false);
+            }
+
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', end);
+
+            canvas.addEventListener('touchstart', start, { passive: false });
+            canvas.addEventListener('touchmove', move, { passive: false });
+            canvas.addEventListener('touchend', end);
+
+            sigPads[key] = { canvas, ctx, resize };
+        }
+
+        function resizeAllCanvases() {
+            Object.values(sigPads).forEach(pad => pad.resize());
+        }
+
+        function clearSignature(key) {
+            const pad = sigPads[key];
+            if (!pad) return;
+            pad.ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+            saveDraft(false);
+        }
+
+        // ===========================
+        // Persistência (localStorage)
+        // ===========================
+        function getFormData() {
+            const data = {};
+            document.querySelectorAll('.form-field').forEach(el => {
+                data[el.id] = el.value;
+            });
+            return data;
+        }
+
+        function setFormData(data) {
+            if (!data) return;
+            Object.keys(data).forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = data[id];
+            });
+        }
+
+        function saveDraft(showFeedback = false) {
+            try {
+                const payload = {
+                    inspectionNumber: state.inspectionNumber,
+                    createdAt: state.createdAt,
+                    form: getFormData(),
+                    checklist: state.checklist,
+                    photos: state.photos,
+                    sigInspector: sigPads.inspector ? sigPads.inspector.canvas.toDataURL() : null,
+                    sigClient: sigPads.client ? sigPads.client.canvas.toDataURL() : null
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                if (showFeedback) {
+                    showToast('Rascunho salvo com sucesso!', 'success');
+                }
+            } catch (e) {
+                if (showFeedback) {
+                    showToast('Limite de armazenamento atingido. Remova algumas fotos para salvar localmente.', 'error');
+                }
+            }
+        }
+
+        function loadDraft() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const payload = JSON.parse(raw);
+                state.inspectionNumber = payload.inspectionNumber || state.inspectionNumber;
+                state.createdAt = payload.createdAt || state.createdAt;
+                if (payload.checklist) state.checklist = { ...state.checklist, ...payload.checklist };
+                if (payload.photos) state.photos = payload.photos;
+
+                setFormData(payload.form);
+                syncChecklistUI();
+                renderPhotos();
+
+                if (payload.sigInspector && sigPads.inspector) {
+                    const img = new Image();
+                    img.onload = () => sigPads.inspector.ctx.drawImage(img, 0, 0);
+                    img.src = payload.sigInspector;
+                }
+                if (payload.sigClient && sigPads.client) {
+                    const img = new Image();
+                    img.onload = () => sigPads.client.ctx.drawImage(img, 0, 0);
+                    img.src = payload.sigClient;
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ===========================
+        // Geração do Laudo Técnico
+        // ===========================
+        function openReportModal() {
+            const form = getFormData();
+            const stats = getChecklistStats();
+            const statusColorClass =
+                stats.overall.key === 'fail' ? 'bg-red-100 text-red-800 border-red-300' :
+                stats.overall.key === 'alert' ? 'bg-amber-100 text-amber-800 border-amber-300' :
+                (stats.overall.key === 'ok' || stats.overall.key === 'ok_partial') ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
+                'bg-slate-100 text-slate-700 border-slate-300';
+
+            const sigInspUrl = sigPads.inspector.canvas.toDataURL();
+            const sigCliUrl = sigPads.client.canvas.toDataURL();
+
+            const checklistHtml = CHECKLIST_CATEGORIES.map(cat => `
+                <div class="print-break-inside-avoid border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="bg-slate-100 px-4 py-2 font-bold text-xs uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                        ${cat.title}
+                    </div>
+                    <table class="w-full text-xs">
+                        <tbody class="divide-y divide-slate-100">
+                            ${cat.items.map(item => {
+                                const entry = state.checklist[item.id] || { status: null, note: '' };
+                                let badge = '<span class="px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-500">Pendente</span>';
+                                if (entry.status === 'ok') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-700">OK</span>';
+                                if (entry.status === 'alert') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">Apontamento</span>';
+                                if (entry.status === 'fail') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-red-100 text-red-700">Reprovado</span>';
+                                return `
+                                    <tr>
+                                        <td class="px-4 py-2 font-medium text-slate-800 w-2/5">${item.label}</td>
+                                        <td class="px-3 py-2 w-1/5">${badge}</td>
+                                        <td class="px-4 py-2 text-slate-600 w-2/5">${entry.note || '—'}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `).join('');
+
+            const photosHtml = state.photos.length > 0 ? `
+                <div class="print-break-inside-avoid">
+                    <h3 class="text-sm font-bold text-navy-900 border-b border-slate-200 pb-1.5 mb-3">Registro Fotográfico</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        ${state.photos.map(p => `
+                            <div class="border border-slate-200 rounded-lg overflow-hidden">
+                                <img src="${p.dataUrl}" class="w-full h-36 object-cover">
+                                <div class="p-2 bg-slate-50">
+                                    <div class="text-[10px] font-bold text-sky-700 uppercase">${p.category}</div>
+                                    <div class="text-xs text-slate-700">${p.caption}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : '';
+
+            document.getElementById('printableReportBody').innerHTML = `
+                <!-- Cabeçalho do Laudo -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-navy-900 pb-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-navy-900 tracking-tight">LAUDO DE VISTORIA CAUTELAR</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">VistoriaPro - Sistema de Inspeção Veicular</p>
+                    </div>
+                    <div class="text-left sm:text-right text-xs space-y-1">
+                        <div><span class="text-slate-500">Nº do Laudo:</span> <strong class="text-navy-900">${state.inspectionNumber}</strong></div>
+                        <div><span class="text-slate-500">Data / Hora:</span> <strong>${state.createdAt}</strong></div>
+                        <div class="pt-1">
+                            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold border ${statusColorClass}">
+                                RESULTADO: ${stats.overall.label.toUpperCase()}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dados do Cliente e Veículo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200 print-break-inside-avoid">
+                    <div class="space-y-1.5">
+                        <h4 class="font-bold text-navy-900 uppercase tracking-wider mb-2">Dados do Cliente</h4>
+                        <div><span class="text-slate-500">Nome:</span> <strong>${form.clientName || '—'}</strong></div>
+                        <div><span class="text-slate-500">CPF/CNPJ:</span> <strong>${form.clientDoc || '—'}</strong></div>
+                        <div><span class="text-slate-500">Telefone:</span> <strong>${form.clientPhone || '—'}</strong></div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h4 class="font-bold text-navy-900 uppercase tracking-wider mb-2">Dados do Veículo</h4>
+                        <div><span class="text-slate-500">Marca/Modelo:</span> <strong>${form.vehicleModel || '—'}</strong></div>
+                        <div class="grid grid-cols-2 gap-1">
+                            <div><span class="text-slate-500">Placa:</span> <strong class="uppercase">${form.vehiclePlate || '—'}</strong></div>
+                            <div><span class="text-slate-500">Ano/Mod:</span> <strong>${form.vehicleYear || '—'}</strong></div>
+                            <div><span class="text-slate-500">Cor:</span> <strong>${form.vehicleColor || '—'}</strong></div>
+                            <div><span class="text-slate-500">KM:</span> <strong>${form.vehicleKm ? form.vehicleKm + ' km' : '—'}</strong></div>
+                        </div>
+                        <div><span class="text-slate-500">RENAVAM:</span> <strong>${form.vehicleRenavam || '—'}</strong></div>
+                        <div><span class="text-slate-500">Chassi:</span> <strong class="font-mono uppercase">${form.vehicleChassi || '—'}</strong></div>
+                    </div>
+                </div>
+
+                <!-- Resumo Numérico -->
+                <div class="grid grid-cols-4 gap-2 text-center text-xs print-break-inside-avoid">
+                    <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold text-lg">${stats.ok}</div><div class="text-emerald-800 font-medium">OK</div></div>
+                    <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-lg">${stats.alert}</div><div class="text-amber-800 font-medium">Apontamentos</div></div>
+                    <div class="p-2.5 rounded-lg bg-red-50 border border-red-200"><div class="text-red-700 font-bold text-lg">${stats.fail}</div><div class="text-red-800 font-medium">Reprovados</div></div>
+                    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="text-slate-700 font-bold text-lg">${stats.pending}</div><div class="text-slate-600 font-medium">Pendentes</div></div>
+                </div>
+
+                <!-- Checklist Completo -->
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-navy-900 border-b border-slate-200 pb-1.5">Itens Avaliados</h3>
+                    ${checklistHtml}
+                </div>
+
+                <!-- Fotos -->
+                ${photosHtml}
+
+                <!-- Parecer Técnico -->
+                <div class="print-break-inside-avoid border border-slate-200 rounded-xl p-4 bg-slate-50">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-navy-900 mb-2">Parecer Técnico / Observações Finais</h3>
+                    <p class="text-xs text-slate-700 whitespace-pre-line">${form.finalNotes || 'Nenhuma observação adicional registrada.'}</p>
+                </div>
+
+                <!-- Assinaturas -->
+                <div class="print-break-inside-avoid grid grid-cols-2 gap-8 pt-6">
+                    <div class="text-center">
+                        <div class="h-24 border-b border-slate-400 flex items-end justify-center pb-1">
+                            <img src="${sigInspUrl}" alt="Assinatura Vistoriador" class="max-h-20 object-contain">
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 mt-1.5">${form.inspectorName || 'Vistoriador Responsável'}</div>
+                        <div class="text-[11px] text-slate-500">${form.inspectorRegistry ? 'Credencial: ' + form.inspectorRegistry : 'Assinatura do Vistoriador'}</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="h-24 border-b border-slate-400 flex items-end justify-center pb-1">
+                            <img src="${sigCliUrl}" alt="Assinatura Cliente" class="max-h-20 object-contain">
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 mt-1.5">${form.clientName || 'Cliente / Solicitante'}</div>
+                        <div class="text-[11px] text-slate-500">Assinatura do Cliente</div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('reportModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeReportModal() {
+            document.getElementById('reportModal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        // ===========================
+        // Limpar / Nova Vistoria
+        // ===========================
+        function openConfirmModal() {
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+        }
+
+        function resetFormConfirmed() {
+            closeConfirmModal();
+            localStorage.removeItem(STORAGE_KEY);
+            document.querySelectorAll('.form-field').forEach(el => el.value = '');
+            state.checklist = {};
+            state.photos = [];
+            initChecklistState();
+            generateInspectionMeta();
+            updateHeaderMeta();
+            syncChecklistUI();
+            renderPhotos();
+            clearSignature('inspector');
+            clearSignature('client');
+            updateOverallStatus();
+            showToast('Nova vistoria iniciada!', 'success');
+        }
+
+        // ===========================
+        // Toast Notification
+        // ===========================
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toastMessage');
+            const icon = document.getElementById('toastIcon');
+
+            msg.textContent = message;
+            if (type === 'success') {
+                icon.setAttribute('data-lucide', 'check-circle-2');
+                icon.className = 'w-4 h-4 text-emerald-400';
+            } else if (type === 'error') {
+                icon.setAttribute('data-lucide', 'alert-circle');
+                icon.className = 'w-4 h-4 text-red-400';
+            } else {
+                icon.setAttribute('data-lucide', 'info');
+                icon.className = 'w-4 h-4 text-sky-400';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
+``` ```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VistoriaPro - Laudo Cautelar Veicular</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e3a5f',
+                            900: '#0f2342',
+                            950: '#091529',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        canvas.signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        /* Estilos de impressão para gerar PDF limpo */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+            }
+            #reportModal {
+                position: static !important;
+                background: white !important;
+                display: block !important;
+                padding: 0 !important;
+            }
+            #reportModalContent {
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Notificação Toast -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg bg-navy-900 text-white text-sm font-medium">
+        <i data-lucide="info" id="toastIcon" class="w-4 h-4 text-sky-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <!-- Modal de Confirmação Personalizado (sem usar confirm/alert) -->
+    <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="p-2.5 rounded-xl bg-red-100 text-red-600">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Nova Vistoria</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-6">Tem certeza que deseja limpar todos os dados da vistoria atual e iniciar uma nova? O rascunho salvo será substituído.</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+                <button type="button" onclick="resetFormConfirmed()" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition">Sim, limpar tudo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabeçalho e Painel de Status -->
+    <header class="no-print bg-navy-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Logo / Título -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-sky-500/20 border border-sky-400/30 p-2.5 rounded-xl">
+                        <i data-lucide="shield-check" class="w-7 h-7 text-sky-400"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">VistoriaPro <span class="text-sky-400 font-medium text-base sm:text-lg">| Laudo Cautelar</span></h1>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-0.5">
+                            <span class="flex items-center gap-1"><i data-lucide="hash" class="w-3.5 h-3.5"></i> <strong id="headerInspectionNumber" class="text-white">VC-0000</strong></span>
+                            <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> <span id="headerDateTime">--/--/---- --:--</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Geral Calculado -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <div id="overallStatusBadge" class="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-slate-800 border-slate-600 text-slate-200 transition-colors">
+                        <span id="overallStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                        <span id="overallStatusText">Em Andamento</span>
+                    </div>
+                    <button type="button" onclick="saveDraft(true)" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-slate-700 border border-slate-600/60 text-xs sm:text-sm font-medium transition">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Salvar</span>
+                    </button>
+                    <button type="button" onclick="openReportModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>Gerar Laudo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Resumo / Progresso -->
+            <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> OK: <strong id="countOk">0</strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Apontamento: <strong id="countAlert">0</strong></span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-400"></span> Reprovado: <strong id="countFail">0</strong></span>
+                    <span class="text-slate-400">Pendentes: <strong id="countPending" class="text-white">21</strong></span>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-56">
+                    <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="progressBar" class="h-full bg-sky-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <span id="progressText" class="font-semibold text-sky-300 w-9 text-right">0%</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal (Formulário da Vistoria) -->
+    <main id="mainAppContent" class="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. Dados do Cliente e do Veículo -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="car" class="w-5 h-5 text-navy-800"></i>
+                <h2 class="text-base font-bold text-slate-900">1. Dados do Cliente e do Veículo</h2>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label for="clientName" class="block text-xs font-semibold text-slate-600 mb-1">Nome do Cliente *</label>
+                    <input type="text" id="clientName" placeholder="Ex: João da Silva" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="clientDoc" class="block text-xs font-semibold text-slate-600 mb-1">CPF / CNPJ</label>
+                    <input type="text" id="clientDoc" placeholder="000.000.000-00" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="clientPhone" class="block text-xs font-semibold text-slate-600 mb-1">Telefone / WhatsApp</label>
+                    <input type="tel" id="clientPhone" placeholder="(16) 99999-9999" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="vehiclePlate" class="block text-xs font-semibold text-slate-600 mb-1">Placa *</label>
+                    <input type="text" id="vehiclePlate" placeholder="ABC1D23" class="form-field uppercase w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold tracking-wider focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="vehicleRenavam" class="block text-xs font-semibold text-slate-600 mb-1">RENAVAM</label>
+                    <input type="text" id="vehicleRenavam" placeholder="00000000000" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="vehicleChassi" class="block text-xs font-semibold text-slate-600 mb-1">Chassi (VIN)</label>
+                    <input type="text" id="vehicleChassi" placeholder="9BWZZZ377VT004251" class="form-field uppercase w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="vehicleModel" class="block text-xs font-semibold text-slate-600 mb-1">Marca / Modelo *</label>
+                    <input type="text" id="vehicleModel" placeholder="Ex: Toyota Corolla XEi 2.0" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="vehicleYear" class="block text-xs font-semibold text-slate-600 mb-1">Ano / Modelo</label>
+                        <input type="text" id="vehicleYear" placeholder="2022/2023" class="form-field w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="vehicleColor" class="block text-xs font-semibold text-slate-600 mb-1">Cor</label>
+                        <input type="text" id="vehicleColor" placeholder="Prata" class="form-field w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="vehicleKm" class="block text-xs font-semibold text-slate-600 mb-1">Quilometragem (km)</label>
+                    <input type="number" id="vehicleKm" placeholder="45200" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Checklist de Vistoria Cautelar -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 text-navy-800"></i>
+                    <h2 class="text-base font-bold text-slate-900">2. Checklist de Vistoria Cautelar</h2>
+                </div>
+                <p class="text-xs text-slate-500">Selecione <strong class="text-emerald-600">OK</strong>, <strong class="text-amber-600">Apontamento</strong> ou <strong class="text-red-600">Reprovado</strong> para cada item.</p>
+            </div>
+            <!-- Container renderizado dinamicamente via JS -->
+            <div id="checklistContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- 3. Registro Fotográfico -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="camera" class="w-5 h-5 text-navy-800"></i>
+                    <h2 class="text-base font-bold text-slate-900">3. Registro Fotográfico</h2>
+                </div>
+                <span id="photoCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">0 fotos</span>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-dashed border-slate-300">
+                    <div class="md:col-span-4">
+                        <label for="photoCategory" class="block text-xs font-semibold text-slate-600 mb-1">Ângulo / Categoria</label>
+                        <select id="photoCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                            <option value="Frente">Frente</option>
+                            <option value="Traseira">Traseira</option>
+                            <option value="Lateral Direita">Lateral Direita</option>
+                            <option value="Lateral Esquerda">Lateral Esquerda</option>
+                            <option value="Motor">Motor</option>
+                            <option value="Chassi">Chassi</option>
+                            <option value="Hodômetro">Hodômetro</option>
+                            <option value="Avaria">Avaria / Apontamento</option>
+                            <option value="Documento / Etiqueta">Documento / Etiqueta</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-5">
+                        <label for="photoCaption" class="block text-xs font-semibold text-slate-600 mb-1">Legenda (opcional)</label>
+                        <input type="text" id="photoCaption" placeholder="Ex: Risco leve no para-choque dianteiro" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="w-full cursor-pointer flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-sm font-semibold transition shadow-sm">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            <span>Adicionar Foto</span>
+                            <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Grid de Miniaturas -->
+                <div id="photosGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <div id="emptyPhotosState" class="col-span-full py-8 text-center text-slate-400 text-sm">
+                        Nenhuma foto adicionada ainda. Use o botão acima para registrar imagens da vistoria.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Parecer Técnico e Assinaturas -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center gap-2.5">
+                <i data-lucide="pen-tool" class="w-5 h-5 text-navy-800"></i>
+                <h2 class="text-base font-bold text-slate-900">4. Parecer Técnico e Assinaturas</h2>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="inspectorName" class="block text-xs font-semibold text-slate-600 mb-1">Nome do Vistoriador *</label>
+                        <input type="text" id="inspectorName" placeholder="Ex: Carlos Eduardo Mendes" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="inspectorRegistry" class="block text-xs font-semibold text-slate-600 mb-1">Registro / Credencial (opcional)</label>
+                        <input type="text" id="inspectorRegistry" placeholder="Ex: ECV-SP-12345" class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="finalNotes" class="block text-xs font-semibold text-slate-600 mb-1">Observações Finais / Parecer Técnico</label>
+                    <textarea id="finalNotes" rows="3" placeholder="Descreva o resumo geral da condição estrutural, documental e mecânica do veículo..." class="form-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none transition"></textarea>
+                </div>
+
+                <!-- Áreas de Assinatura Digital -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-700">Assinatura do Vistoriador</span>
+                            <button type="button" onclick="clearSignature('inspector')" class="text-xs font-medium text-red-600 hover:text-red-700">Limpar</button>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg overflow-hidden h-36 relative">
+                            <canvas id="sigInspector" class="signature-pad w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-700">Assinatura do Cliente</span>
+                            <button type="button" onclick="clearSignature('client')" class="text-xs font-medium text-red-600 hover:text-red-700">Limpar</button>
+                        </div>
+                        <div class="bg-white border border-slate-300 rounded-lg overflow-hidden h-36 relative">
+                            <canvas id="sigClient" class="signature-pad w-full h-full"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barra de Ações Inferior -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-6">
+            <button type="button" onclick="openConfirmModal()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-sm font-semibold transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Limpar / Nova Vistoria</span>
+            </button>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button type="button" onclick="saveDraft(true)" class="flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Salvar Rascunho</span>
+                </button>
+                <button type="button" onclick="openReportModal()" class="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-bold shadow-md transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Visualizar Laudo / Imprimir PDF</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal / Visualização do Laudo Técnico (Usado também na impressão) -->
+    <div id="reportModal" class="fixed inset-0 z-40 hidden bg-slate-900/75 backdrop-blur-sm p-2 sm:p-6 overflow-y-auto">
+        <div id="reportModalContent" class="bg-white max-w-4xl mx-auto rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-4">
+            <!-- Barra superior do Modal (oculta na impressão) -->
+            <div class="no-print bg-navy-900 text-white px-5 py-3.5 flex items-center justify-between sticky top-0 z-10">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-check-2" class="w-5 h-5 text-sky-400"></i>
+                    <span class="font-bold text-sm sm:text-base">Pré-visualização do Laudo Técnico</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="window.print()" class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-semibold transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Imprimir / Salvar PDF</span>
+                    </button>
+                    <button type="button" onclick="closeReportModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition" title="Fechar">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conteúdo Formatado do Laudo -->
+            <div id="printableReportBody" class="p-6 sm:p-8 space-y-6 text-slate-800">
+                <!-- Preenchido dinamicamente por JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===========================
+        // Estrutura do Checklist
+        // ===========================
+        const CHECKLIST_CATEGORIES = [
+            {
+                id: 'doc',
+                title: 'Documentação & Identificação',
+                icon: 'file-badge',
+                items: [
+                    { id: 'doc_crlv', label: 'CRLV / Documento' },
+                    { id: 'doc_chassi', label: 'Numeração do Chassi' },
+                    { id: 'doc_motor', label: 'Numeração do Motor' },
+                    { id: 'doc_eta', label: 'Etiquetas de Identificação (ETA/VIS)' },
+                    { id: 'doc_placas', label: 'Placas (Dianteira / Traseira)' }
+                ]
+            },
+            {
+                id: 'estrutura',
+                title: 'Estrutura & Carroceria',
+                icon: 'layers',
+                items: [
+                    { id: 'est_longarinas', label: 'Longarinas' },
+                    { id: 'est_colunas', label: 'Colunas (A / B / C)' },
+                    { id: 'est_paineis', label: 'Painel Dianteiro / Traseiro' },
+                    { id: 'est_assoalho', label: 'Assoalho / Porta-malas' },
+                    { id: 'est_teto', label: 'Teto' },
+                    { id: 'est_pintura', label: 'Pintura / Espessura (Repintura / Massa)' }
+                ]
+            },
+            {
+                id: 'mecanica',
+                title: 'Mecânica & Segurança',
+                icon: 'wrench',
+                items: [
+                    { id: 'mec_vazamentos', label: 'Vazamentos (Motor / Câmbio)' },
+                    { id: 'mec_pneus', label: 'Pneus (Estado / TWI)' },
+                    { id: 'mec_freios', label: 'Freios' },
+                    { id: 'mec_suspensao', label: 'Suspensão' },
+                    { id: 'mec_iluminacao', label: 'Iluminação / Sinalização' },
+                    { id: 'mec_vidros', label: 'Vidros (Gravação / Trincas)' }
+                ]
+            },
+            {
+                id: 'interior',
+                title: 'Interior & Acessórios',
+                icon: 'armchair',
+                items: [
+                    { id: 'int_airbags', label: 'Airbags / Luzes do Painel' },
+                    { id: 'int_cintos', label: 'Cintos de Segurança' },
+                    { id: 'int_ar', label: 'Ar-condicionado' },
+                    { id: 'int_obrigatorios', label: 'Itens Obrigatórios (Macaco / Triângulo / Estepe)' }
+                ]
+            }
+        ];
+
+        const STORAGE_KEY = 'vistoriaPro_draft_v1';
+
+        // Estado global da aplicação
+        let state = {
+            inspectionNumber: '',
+            createdAt: '',
+            checklist: {}, // { itemId: { status: 'ok'|'alert'|'fail'|null, note: '' } }
+            photos: []     // [{ id, category, caption, dataUrl }]
+        };
+
+        // ===========================
+        // Inicialização
+        // ===========================
+        window.onload = function () {
+            lucide.createIcons();
+            initChecklistState();
+            renderChecklist();
+            initSignaturePads();
+
+            const loaded = loadDraft();
+            if (!loaded) {
+                generateInspectionMeta();
+            }
+
+            updateHeaderMeta();
+            updateOverallStatus();
+            attachFieldListeners();
+        };
+
+        function generateInspectionMeta() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            state.inspectionNumber = `VC-${yyyy}${mm}${dd}-${rand}`;
+            state.createdAt = now.toLocaleString('pt-BR', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function updateHeaderMeta() {
+            document.getElementById('headerInspectionNumber').textContent = state.inspectionNumber;
+            document.getElementById('headerDateTime').textContent = state.createdAt;
+        }
+
+        function initChecklistState() {
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    if (!state.checklist[item.id]) {
+                        state.checklist[item.id] = { status: null, note: '' };
+                    }
+                });
+            });
+        }
+
+        function attachFieldListeners() {
+            document.querySelectorAll('.form-field').forEach(el => {
+                el.addEventListener('input', () => saveDraft(false));
+            });
+        }
+
+        // ===========================
+        // Renderização do Checklist
+        // ===========================
+        function renderChecklist() {
+            const container = document.getElementById('checklistContainer');
+            container.innerHTML = CHECKLIST_CATEGORIES.map(cat => `
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="${cat.icon}" class="w-4 h-4 text-navy-800"></i>
+                            <h3 class="text-sm font-bold text-slate-900">${cat.title}</h3>
+                        </div>
+                        <button type="button" onclick="markCategoryOk('${cat.id}')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                            Marcar todos OK
+                        </button>
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                        ${cat.items.map(item => `
+                            <div class="p-4 flex flex-col lg:flex-row lg:items-center gap-3 hover:bg-slate-50/60 transition">
+                                <div class="lg:w-1/3 font-medium text-sm text-slate-800">${item.label}</div>
+                                <div class="flex flex-wrap items-center gap-2 lg:w-1/3">
+                                    <button type="button" id="btn_${item.id}_ok" onclick="setItemStatus('${item.id}', 'ok')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition">
+                                        OK
+                                    </button>
+                                    <button type="button" id="btn_${item.id}_alert" onclick="setItemStatus('${item.id}', 'alert')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 transition">
+                                        Apontamento
+                                    </button>
+                                    <button type="button" id="btn_${item.id}_fail" onclick="setItemStatus('${item.id}', 'fail')" class="status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300 transition">
+                                        Reprovado
+                                    </button>
+                                </div>
+                                <div class="lg:w-1/3">
+                                    <input type="text" id="note_${item.id}" oninput="setItemNote('${item.id}', this.value)" placeholder="Observação do item..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none bg-white">
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+            syncChecklistUI();
+        }
+
+        function setItemStatus(itemId, status) {
+            state.checklist[itemId].status = (state.checklist[itemId].status === status) ? null : status;
+            syncItemButtons(itemId);
+            updateOverallStatus();
+            saveDraft(false);
+        }
+
+        function setItemNote(itemId, note) {
+            state.checklist[itemId].note = note;
+            saveDraft(false);
+        }
+
+        function markCategoryOk(catId) {
+            const cat = CHECKLIST_CATEGORIES.find(c => c.id === catId);
+            if (!cat) return;
+            cat.items.forEach(item => {
+                state.checklist[item.id].status = 'ok';
+                syncItemButtons(item.id);
+            });
+            updateOverallStatus();
+            saveDraft(false);
+            showToast(`Todos os itens de "${cat.title}" marcados como OK.`, 'success');
+        }
+
+        function syncChecklistUI() {
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    syncItemButtons(item.id);
+                    const noteEl = document.getElementById(`note_${item.id}`);
+                    if (noteEl) noteEl.value = state.checklist[item.id]?.note || '';
+                });
+            });
+        }
+
+        function syncItemButtons(itemId) {
+            const status = state.checklist[itemId]?.status;
+            const btnOk = document.getElementById(`btn_${itemId}_ok`);
+            const btnAlert = document.getElementById(`btn_${itemId}_alert`);
+            const btnFail = document.getElementById(`btn_${itemId}_fail`);
+            if (!btnOk || !btnAlert || !btnFail) return;
+
+            const base = 'status-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold border transition ';
+            btnOk.className = base + (status === 'ok'
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300');
+            btnAlert.className = base + (status === 'alert'
+                ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300');
+            btnFail.className = base + (status === 'fail'
+                ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                : 'border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300');
+        }
+
+        // ===========================
+        // Cálculo de Status Geral
+        // ===========================
+        function getChecklistStats() {
+            let ok = 0, alert = 0, fail = 0, total = 0;
+            CHECKLIST_CATEGORIES.forEach(cat => {
+                cat.items.forEach(item => {
+                    total++;
+                    const st = state.checklist[item.id]?.status;
+                    if (st === 'ok') ok++;
+                    else if (st === 'alert') alert++;
+                    else if (st === 'fail') fail++;
+                });
+            });
+            const evaluated = ok + alert + fail;
+            const pending = total - evaluated;
+            const percent = Math.round((evaluated / total) * 100);
+
+            let overall = { label: 'Em Andamento', key: 'pending' };
+            if (fail > 0) {
+                overall = { label: 'Reprovado', key: 'fail' };
+            } else if (alert > 0) {
+                overall = { label: 'Aprovado com Apontamentos', key: 'alert' };
+            } else if (ok > 0 && pending === 0) {
+                overall = { label: 'Aprovado', key: 'ok' };
+            } else if (ok > 0) {
+                overall = { label: 'Aprovado (Parcial)', key: 'ok_partial' };
+            }
+
+            return { ok, alert, fail, total, evaluated, pending, percent, overall };
+        }
+
+        function updateOverallStatus() {
+            const stats = getChecklistStats();
+            document.getElementById('countOk').textContent = stats.ok;
+            document.getElementById('countAlert').textContent = stats.alert;
+            document.getElementById('countFail').textContent = stats.fail;
+            document.getElementById('countPending').textContent = stats.pending;
+            document.getElementById('progressBar').style.width = `${stats.percent}%`;
+            document.getElementById('progressText').textContent = `${stats.percent}%`;
+
+            const badge = document.getElementById('overallStatusBadge');
+            const dot = document.getElementById('overallStatusDot');
+            const text = document.getElementById('overallStatusText');
+            text.textContent = stats.overall.label;
+
+            if (stats.overall.key === 'fail') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-red-500/20 border-red-400 text-red-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400';
+            } else if (stats.overall.key === 'alert') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-amber-500/20 border-amber-400 text-amber-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            } else if (stats.overall.key === 'ok' || stats.overall.key === 'ok_partial') {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-emerald-500/20 border-emerald-400 text-emerald-100 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            } else {
+                badge.className = 'flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm border bg-slate-800 border-slate-600 text-slate-200 transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            }
+        }
+
+        // ===========================
+        // Registro Fotográfico
+        // ===========================
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const category = document.getElementById('photoCategory').value;
+            const caption = document.getElementById('photoCaption').value.trim();
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                state.photos.push({
+                    id: 'photo_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    category,
+                    caption: caption || category,
+                    dataUrl: e.target.result
+                });
+                document.getElementById('photoCaption').value = '';
+                event.target.value = '';
+                renderPhotos();
+                saveDraft(false);
+                showToast('Foto adicionada com sucesso.', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto(photoId) {
+            state.photos = state.photos.filter(p => p.id !== photoId);
+            renderPhotos();
+            saveDraft(false);
+        }
+
+        function renderPhotos() {
+            const grid = document.getElementById('photosGrid');
+            const badge = document.getElementById('photoCountBadge');
+            badge.textContent = `${state.photos.length} ${state.photos.length === 1 ? 'foto' : 'fotos'}`;
+
+            if (state.photos.length === 0) {
+                grid.innerHTML = `<div id="emptyPhotosState" class="col-span-full py-8 text-center text-slate-400 text-sm">
+                    Nenhuma foto adicionada ainda. Use o botão acima para registrar imagens da vistoria.
+                </div>`;
+                return;
+            }
+
+            grid.innerHTML = state.photos.map(photo => `
+                <div class="group relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm flex flex-col">
+                    <div class="aspect-video bg-slate-100 overflow-hidden relative">
+                        <img src="${photo.dataUrl}" alt="${photo.caption}" class="w-full h-full object-cover">
+                        <button type="button" onclick="removePhoto('${photo.id}')" class="absolute top-2 right-2 p-1.5 rounded-lg bg-red-600/90 text-white hover:bg-red-700 shadow transition" title="Remover foto">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="p-2.5">
+                        <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded mb-1">${photo.category}</span>
+                        <p class="text-xs text-slate-700 font-medium truncate" title="${photo.caption}">${photo.caption}</p>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // ===========================
+        // Assinaturas Digitais (Canvas)
+        // ===========================
+        const sigPads = {};
+
+        function initSignaturePads() {
+            setupCanvas('inspector', 'sigInspector');
+            setupCanvas('client', 'sigClient');
+            window.addEventListener('resize', resizeAllCanvases);
+        }
+
+        function setupCanvas(key, canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            let drawing = false;
+
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const saved = canvas.toDataURL();
+                canvas.width = rect.width || 300;
+                canvas.height = rect.height || 144;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#0f2342';
+                const img = new Image();
+                img.onload = () => ctx.drawImage(img, 0, 0);
+                if (saved && saved !== 'data:,') img.src = saved;
+            }
+            resize();
+
+            function getPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            }
+
+            function start(e) {
+                e.preventDefault();
+                drawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            function move(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function end() {
+                if (!drawing) return;
+                drawing = false;
+                ctx.closePath();
+                saveDraft(false);
+            }
+
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', end);
+
+            canvas.addEventListener('touchstart', start, { passive: false });
+            canvas.addEventListener('touchmove', move, { passive: false });
+            canvas.addEventListener('touchend', end);
+
+            sigPads[key] = { canvas, ctx, resize };
+        }
+
+        function resizeAllCanvases() {
+            Object.values(sigPads).forEach(pad => pad.resize());
+        }
+
+        function clearSignature(key) {
+            const pad = sigPads[key];
+            if (!pad) return;
+            pad.ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+            saveDraft(false);
+        }
+
+        // ===========================
+        // Persistência (localStorage)
+        // ===========================
+        function getFormData() {
+            const data = {};
+            document.querySelectorAll('.form-field').forEach(el => {
+                data[el.id] = el.value;
+            });
+            return data;
+        }
+
+        function setFormData(data) {
+            if (!data) return;
+            Object.keys(data).forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = data[id];
+            });
+        }
+
+        function saveDraft(showFeedback = false) {
+            try {
+                const payload = {
+                    inspectionNumber: state.inspectionNumber,
+                    createdAt: state.createdAt,
+                    form: getFormData(),
+                    checklist: state.checklist,
+                    photos: state.photos,
+                    sigInspector: sigPads.inspector ? sigPads.inspector.canvas.toDataURL() : null,
+                    sigClient: sigPads.client ? sigPads.client.canvas.toDataURL() : null
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                if (showFeedback) {
+                    showToast('Rascunho salvo com sucesso!', 'success');
+                }
+            } catch (e) {
+                if (showFeedback) {
+                    showToast('Limite de armazenamento atingido. Remova algumas fotos para salvar localmente.', 'error');
+                }
+            }
+        }
+
+        function loadDraft() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const payload = JSON.parse(raw);
+                state.inspectionNumber = payload.inspectionNumber || state.inspectionNumber;
+                state.createdAt = payload.createdAt || state.createdAt;
+                if (payload.checklist) state.checklist = { ...state.checklist, ...payload.checklist };
+                if (payload.photos) state.photos = payload.photos;
+
+                setFormData(payload.form);
+                syncChecklistUI();
+                renderPhotos();
+
+                if (payload.sigInspector && sigPads.inspector) {
+                    const img = new Image();
+                    img.onload = () => sigPads.inspector.ctx.drawImage(img, 0, 0);
+                    img.src = payload.sigInspector;
+                }
+                if (payload.sigClient && sigPads.client) {
+                    const img = new Image();
+                    img.onload = () => sigPads.client.ctx.drawImage(img, 0, 0);
+                    img.src = payload.sigClient;
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ===========================
+        // Geração do Laudo Técnico
+        // ===========================
+        function openReportModal() {
+            const form = getFormData();
+            const stats = getChecklistStats();
+            const statusColorClass =
+                stats.overall.key === 'fail' ? 'bg-red-100 text-red-800 border-red-300' :
+                stats.overall.key === 'alert' ? 'bg-amber-100 text-amber-800 border-amber-300' :
+                (stats.overall.key === 'ok' || stats.overall.key === 'ok_partial') ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
+                'bg-slate-100 text-slate-700 border-slate-300';
+
+            const sigInspUrl = sigPads.inspector.canvas.toDataURL();
+            const sigCliUrl = sigPads.client.canvas.toDataURL();
+
+            const checklistHtml = CHECKLIST_CATEGORIES.map(cat => `
+                <div class="print-break-inside-avoid border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="bg-slate-100 px-4 py-2 font-bold text-xs uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                        ${cat.title}
+                    </div>
+                    <table class="w-full text-xs">
+                        <tbody class="divide-y divide-slate-100">
+                            ${cat.items.map(item => {
+                                const entry = state.checklist[item.id] || { status: null, note: '' };
+                                let badge = '<span class="px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-500">Pendente</span>';
+                                if (entry.status === 'ok') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-700">OK</span>';
+                                if (entry.status === 'alert') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">Apontamento</span>';
+                                if (entry.status === 'fail') badge = '<span class="px-2 py-0.5 rounded font-semibold bg-red-100 text-red-700">Reprovado</span>';
+                                return `
+                                    <tr>
+                                        <td class="px-4 py-2 font-medium text-slate-800 w-2/5">${item.label}</td>
+                                        <td class="px-3 py-2 w-1/5">${badge}</td>
+                                        <td class="px-4 py-2 text-slate-600 w-2/5">${entry.note || '—'}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `).join('');
+
+            const photosHtml = state.photos.length > 0 ? `
+                <div class="print-break-inside-avoid">
+                    <h3 class="text-sm font-bold text-navy-900 border-b border-slate-200 pb-1.5 mb-3">Registro Fotográfico</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        ${state.photos.map(p => `
+                            <div class="border border-slate-200 rounded-lg overflow-hidden">
+                                <img src="${p.dataUrl}" class="w-full h-36 object-cover">
+                                <div class="p-2 bg-slate-50">
+                                    <div class="text-[10px] font-bold text-sky-700 uppercase">${p.category}</div>
+                                    <div class="text-xs text-slate-700">${p.caption}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : '';
+
+            document.getElementById('printableReportBody').innerHTML = `
+                <!-- Cabeçalho do Laudo -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-navy-900 pb-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-navy-900 tracking-tight">LAUDO DE VISTORIA CAUTELAR</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">VistoriaPro - Sistema de Inspeção Veicular</p>
+                    </div>
+                    <div class="text-left sm:text-right text-xs space-y-1">
+                        <div><span class="text-slate-500">Nº do Laudo:</span> <strong class="text-navy-900">${state.inspectionNumber}</strong></div>
+                        <div><span class="text-slate-500">Data / Hora:</span> <strong>${state.createdAt}</strong></div>
+                        <div class="pt-1">
+                            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold border ${statusColorClass}">
+                                RESULTADO: ${stats.overall.label.toUpperCase()}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dados do Cliente e Veículo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200 print-break-inside-avoid">
+                    <div class="space-y-1.5">
+                        <h4 class="font-bold text-navy-900 uppercase tracking-wider mb-2">Dados do Cliente</h4>
+                        <div><span class="text-slate-500">Nome:</span> <strong>${form.clientName || '—'}</strong></div>
+                        <div><span class="text-slate-500">CPF/CNPJ:</span> <strong>${form.clientDoc || '—'}</strong></div>
+                        <div><span class="text-slate-500">Telefone:</span> <strong>${form.clientPhone || '—'}</strong></div>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h4 class="font-bold text-navy-900 uppercase tracking-wider mb-2">Dados do Veículo</h4>
+                        <div><span class="text-slate-500">Marca/Modelo:</span> <strong>${form.vehicleModel || '—'}</strong></div>
+                        <div class="grid grid-cols-2 gap-1">
+                            <div><span class="text-slate-500">Placa:</span> <strong class="uppercase">${form.vehiclePlate || '—'}</strong></div>
+                            <div><span class="text-slate-500">Ano/Mod:</span> <strong>${form.vehicleYear || '—'}</strong></div>
+                            <div><span class="text-slate-500">Cor:</span> <strong>${form.vehicleColor || '—'}</strong></div>
+                            <div><span class="text-slate-500">KM:</span> <strong>${form.vehicleKm ? form.vehicleKm + ' km' : '—'}</strong></div>
+                        </div>
+                        <div><span class="text-slate-500">RENAVAM:</span> <strong>${form.vehicleRenavam || '—'}</strong></div>
+                        <div><span class="text-slate-500">Chassi:</span> <strong class="font-mono uppercase">${form.vehicleChassi || '—'}</strong></div>
+                    </div>
+                </div>
+
+                <!-- Resumo Numérico -->
+                <div class="grid grid-cols-4 gap-2 text-center text-xs print-break-inside-avoid">
+                    <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold text-lg">${stats.ok}</div><div class="text-emerald-800 font-medium">OK</div></div>
+                    <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-lg">${stats.alert}</div><div class="text-amber-800 font-medium">Apontamentos</div></div>
+                    <div class="p-2.5 rounded-lg bg-red-50 border border-red-200"><div class="text-red-700 font-bold text-lg">${stats.fail}</div><div class="text-red-800 font-medium">Reprovados</div></div>
+                    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="text-slate-700 font-bold text-lg">${stats.pending}</div><div class="text-slate-600 font-medium">Pendentes</div></div>
+                </div>
+
+                <!-- Checklist Completo -->
+                <div class="space-y-3">
+                    <h3 class="text-sm font-bold text-navy-900 border-b border-slate-200 pb-1.5">Itens Avaliados</h3>
+                    ${checklistHtml}
+                </div>
+
+                <!-- Fotos -->
+                ${photosHtml}
+
+                <!-- Parecer Técnico -->
+                <div class="print-break-inside-avoid border border-slate-200 rounded-xl p-4 bg-slate-50">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-navy-900 mb-2">Parecer Técnico / Observações Finais</h3>
+                    <p class="text-xs text-slate-700 whitespace-pre-line">${form.finalNotes || 'Nenhuma observação adicional registrada.'}</p>
+                </div>
+
+                <!-- Assinaturas -->
+                <div class="print-break-inside-avoid grid grid-cols-2 gap-8 pt-6">
+                    <div class="text-center">
+                        <div class="h-24 border-b border-slate-400 flex items-end justify-center pb-1">
+                            <img src="${sigInspUrl}" alt="Assinatura Vistoriador" class="max-h-20 object-contain">
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 mt-1.5">${form.inspectorName || 'Vistoriador Responsável'}</div>
+                        <div class="text-[11px] text-slate-500">${form.inspectorRegistry ? 'Credencial: ' + form.inspectorRegistry : 'Assinatura do Vistoriador'}</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="h-24 border-b border-slate-400 flex items-end justify-center pb-1">
+                            <img src="${sigCliUrl}" alt="Assinatura Cliente" class="max-h-20 object-contain">
+                        </div>
+                        <div class="text-xs font-bold text-slate-800 mt-1.5">${form.clientName || 'Cliente / Solicitante'}</div>
+                        <div class="text-[11px] text-slate-500">Assinatura do Cliente</div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('reportModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeReportModal() {
+            document.getElementById('reportModal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        // ===========================
+        // Limpar / Nova Vistoria
+        // ===========================
+        function openConfirmModal() {
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+        }
+
+        function resetFormConfirmed() {
+            closeConfirmModal();
+            localStorage.removeItem(STORAGE_KEY);
+            document.querySelectorAll('.form-field').forEach(el => el.value = '');
+            state.checklist = {};
+            state.photos = [];
+            initChecklistState();
+            generateInspectionMeta();
+            updateHeaderMeta();
+            syncChecklistUI();
+            renderPhotos();
+            clearSignature('inspector');
+            clearSignature('client');
+            updateOverallStatus();
+            showToast('Nova vistoria iniciada!', 'success');
+        }
+
+        // ===========================
+        // Toast Notification
+        // ===========================
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toastMessage');
+            const icon = document.getElementById('toastIcon');
+
+            msg.textContent = message;
+            if (type === 'success') {
+                icon.setAttribute('data-lucide', 'check-circle-2');
+                icon.className = 'w-4 h-4 text-emerald-400';
+            } else if (type === 'error') {
+                icon.setAttribute('data-lucide', 'alert-circle');
+                icon.className = 'w-4 h-4 text-red-400';
+            } else {
+                icon.setAttribute('data-lucide', 'info');
+                icon.className = 'w-4 h-4 text-sky-400';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
+```
